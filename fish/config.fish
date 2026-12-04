@@ -279,7 +279,7 @@ set -gx PATH $PATH ~/develop/flutter/bin
 # set --export ADB_SERVER_SOCKET tcp:$WSL_HOST:5037
 
 set --export FZF_DEFAULT_COMMAND 'rg --files --follow --no-ignore-vcs --hidden -g !{"node_modules/*,.git/*}"''}'
-set --export EDITOR vim
+set --export EDITOR nvim
 set --export GTK_IM_MODULE xim
 set --export MONITOR DP-0
 

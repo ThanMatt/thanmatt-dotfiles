@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- :: macOS equivalent of systemd/thanmatt-mr-review.{service,timer}: poll every
+     :: 2 minutes. sh expands $HOME, so the plist needs no per-user paths.
+     :: Install/remove with launchd/install.sh. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.thanmatt.mr-review</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>exec "$HOME/thanmatt-dotfiles/scripts/mr-review/mr-review-poll.sh"</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>120</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/com.thanmatt.mr-review.err</string>
+</dict>
+</plist>

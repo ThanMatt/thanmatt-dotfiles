@@ -1,0 +1,6 @@
+[Unit]
+Description=Start Claude reviews in herdr for new GitLab MRs where I'm a reviewer
+
+[Service]
+Type=oneshot
+ExecStart=%h/thanmatt-dotfiles/scripts/mr-review/mr-review-poll.sh

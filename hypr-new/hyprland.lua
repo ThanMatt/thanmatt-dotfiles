@@ -73,6 +73,12 @@ hl.on("hyprland.start", function()
 	)
 	hl.exec_cmd("~/.config/hypr/scripts/monitor-watch.py") -- :: monitorremoved -> re-run the clamshell check (see LID SWITCH)
 	hl.exec_cmd("~/.config/sway/scripts/audio-routing.sh") -- :: PipeWire routing (WM-agnostic)
+	-- :: The "notes" Emacs daemon ($mod+n), as in Sway -- it's also what makes
+	-- :: missed reminders fire (doom/modules/reminders.el). See the long note on
+	-- :: the matching `exec' in ../sway/config before renaming it. No
+	-- :: session-env.sh wrapper needed: PATH / GITLAB_* are set via hl.env below.
+	-- :: After noctalia, which owns notifications.
+	hl.exec_cmd("emacs --daemon=notes")
 	hl.exec_cmd("systemctl --user start app-org.kde.kdeconnect.daemon@autostart.service")
 	hl.exec_cmd("kdeconnect-indicator")
 end)
@@ -470,9 +476,45 @@ for i = 1, 10 do
 	hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
--- :: Sway `Ctrl+$mod+l/h -> workspace next/prev_on_output`
-hl.bind("CTRL + " .. mainMod .. " + " .. R, hl.dsp.focus({ workspace = "m+1" })) -- :: next on this monitor
-hl.bind("CTRL + " .. mainMod .. " + " .. L, hl.dsp.focus({ workspace = "m-1" })) -- :: prev on this monitor
+-- :: Sway `Ctrl+$mod+l/h -> workspace next/prev_on_output`, with the same Emacs
+-- :: passthrough: when the coding Emacs is focused these walk its Doom
+-- :: workspaces first and fall through to Hyprland past the first/last one.
+-- :: The focus check runs here in-process, so the common (non-Emacs) case costs
+-- :: no spawn; only an Emacs window pays for scripts/ws-passthrough.sh +
+-- :: emacsclient. The "notes" frame is skipped -- its daemon has no Doom
+-- :: workspaces to walk (and Emacs double-checks the PID anyway).
+local function wsPassthrough(dir)
+	local ws = dir == "next" and "m+1" or "m-1"
+	return function()
+		local w = hl.get_active_window()
+		if w and w.class == "emacs" and w.title ~= "notes" then
+			hl.exec_cmd("~/.config/hypr/scripts/ws-passthrough.sh " .. dir .. " " .. w.pid)
+		else
+			hl.dispatch(hl.dsp.focus({ workspace = ws }))
+		end
+	end
+end
+
+hl.bind("CTRL + " .. mainMod .. " + " .. R, wsPassthrough("next")) -- :: next on this monitor
+hl.bind("CTRL + " .. mainMod .. " + " .. L, wsPassthrough("prev")) -- :: prev on this monitor
+-- :: Hyprland-only variants: skip straight past Emacs' workspaces.
+hl.bind("CTRL + " .. mainMod .. " + SHIFT + " .. R, hl.dsp.focus({ workspace = "m+1" }))
+hl.bind("CTRL + " .. mainMod .. " + SHIFT + " .. L, hl.dsp.focus({ workspace = "m-1" }))
+
+-- :: $mod+n -> floating frame on the "notes" Emacs daemon (Sway's
+-- :: scripts/emacs-float.sh, shared as-is). Pressing it again focuses the
+-- :: existing frame instead of stacking duplicates; that check is done here
+-- :: because the script's own one speaks swaymsg. Floating/size/centering
+-- :: comes from the "float-emacs-notes" window rule below.
+hl.bind(mainMod .. " + N", function()
+	for _, w in ipairs(hl.get_windows()) do
+		if w.class == "emacs" and w.title == "notes" then
+			hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))
+			return
+		end
+	end
+	hl.exec_cmd("~/.config/sway/scripts/emacs-float.sh")
+end)
 
 --------------------------------------------------------------------------------
 -- Layout  — Sway split / layout binds
@@ -601,6 +643,20 @@ hl.window_rule({
 	name = "float-qalculate",
 	match = { class = "^(qalculate-gtk)$" },
 	float = true,
+})
+
+-- :: Floating emacsclient frame ($mod+n). Sway: `for_window [app_id="emacs"
+-- :: title="^notes$"] floating enable, resize set 1100 750, move position
+-- :: center, border pixel 3`. emacs-float.sh pins the frame's `title' parameter
+-- :: to "notes"; Doom's frame-title-format makes every other Emacs frame's
+-- :: title identical, so class alone would float them all.
+hl.window_rule({
+	name = "float-emacs-notes",
+	match = { class = "^(emacs)$", title = "^(notes)$" },
+	float = true,
+	size = "1100 750",
+	center = true,
+	border_size = 3,
 })
 
 -- Ignore maximize requests from all apps.

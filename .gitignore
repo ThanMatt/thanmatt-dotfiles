@@ -23,3 +23,7 @@ herdr/*
 # :: of this repo, so a fresh clone (or `git add -f') wouldn't be protected.
 fish/functions/ssm-*.fish
 fish/functions/claude-*.fish
+
+# :: MR review bot: employer paths and codebase-specific review focus.
+scripts/mr-review/config.local.sh
+scripts/mr-review/review-prompt.local.md

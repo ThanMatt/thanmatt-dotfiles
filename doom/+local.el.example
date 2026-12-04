@@ -59,4 +59,13 @@
 ;; (setq my/workspace-project-exclude-rules
 ;;       '("/code/acme/worktrees/"))
 
+;;; ──────────────────────────────────────────────────────
+;;; :: BigQuery browser -- `SPC d B' (modules/bq-browser.el)
+;;; ──────────────────────────────────────────────────────
+;; :: The billing project runs + pays for query jobs (you need BigQuery Job
+;; :: User there). The project list is what `SPC d B b' offers to browse.
+
+;; (setq my/bq-billing-project "acme-ops"
+;;       my/bq-projects        '("acme-warehouse" "acme-ops"))
+
 ;;; +local.el.example ends here

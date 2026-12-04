@@ -54,7 +54,8 @@ FOCUS_EXISTING=1
 sockdir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/emacs"
 socket="$sockdir/$SERVER_NAME"
 
-if [ "$FOCUS_EXISTING" = 1 ] && command -v jq >/dev/null 2>&1; then
+# :: Sway only -- on Hyprland, hyprland.lua does this check before calling us.
+if [ "$FOCUS_EXISTING" = 1 ] && [ -n "${SWAYSOCK:-}" ] && command -v jq >/dev/null 2>&1; then
     if swaymsg -t get_tree \
         | jq -e --arg t "$FRAME_TITLE" \
             'recurse | select(.app_id? == "emacs" and .name? == $t)' >/dev/null 2>&1

@@ -1628,6 +1628,7 @@ shrink (DELTA columns, default 10)."
   (load! "modules/db-browser")
   (load! "modules/db-saved")
   (load! "modules/db-write")      ; :: edit/delete rows + transactions (after db-browser)
+  (load! "modules/bq-browser")    ; :: SPC d B -- read-only BigQuery browser (after db + db-browser: reuses the grid)
   (load! "modules/docker")        ; :: SPC d D -- ps/dps, exec, logs (after web: uses its vterm helpers)
   (load! "modules/redis")         ; :: SPC d R -- runner + scratch (after docker: REPL uses web.el's vterm helpers)
   (load! "modules/redis-browser") ; :: key grid, inspector, writes, INFO

@@ -13,7 +13,13 @@
   (setq denote-known-keywords '("meeting" "feedback" "feature" "idea" "work")
         denote-infer-keywords t
         denote-sort-keywords t
-        denote-date-prompt-use-org-read-date t)
+        denote-date-prompt-use-org-read-date t
+        ;; :: notes/markdown/ holds Markdown copies made by the vault's
+        ;; :: scripts/org2md.py. Same file names (so same identifiers) as the
+        ;; :: .org notes -- skip it, or every note shows up twice and denote:
+        ;; :: links can resolve to the copy. Matched against the path relative
+        ;; :: to `denote-directory'.
+        denote-excluded-directories-regexp "\\`markdown\\(/\\|\\'\\)")
   ;; :: buffer name shows the note title instead of the timestamp filename
   (denote-rename-buffer-mode 1))
 
@@ -35,9 +41,21 @@ An active region becomes the link description."
     (gui-set-selection 'CLIPBOARD link)
     (message "Copied → %s" link)))
 
+;; :: `consult-denote-grep' runs plain grep, which ignores both the denote
+;; :: exclusion above and the `.ignore' file org2md.py writes into
+;; :: notes/markdown/. Skip that folder for this one grep only.
+(defun my/consult-denote-grep-skip-markdown (&optional dir initial)
+  ":: `consult-grep' over DIR, minus the notes/markdown/ copies"
+  (interactive)
+  (require 'grep)
+  (let ((grep-find-ignored-directories (cons "markdown" grep-find-ignored-directories)))
+    (consult-grep dir initial)))
+
 (use-package! consult-denote
   :after denote
-  :config (consult-denote-mode 1))
+  :config
+  (setq consult-denote-grep-command #'my/consult-denote-grep-skip-markdown)
+  (consult-denote-mode 1))
 
 (use-package! denote-journal
   :commands (denote-journal-new-entry denote-journal-new-or-existing-entry)

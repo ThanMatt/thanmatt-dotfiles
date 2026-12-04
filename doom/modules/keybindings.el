@@ -2,7 +2,7 @@
       (:prefix ("d" . "dev")
 
                ;; :: Project commands (.dev.el)
-               ;; :: NOTE: avoid `r' (reminders), `s' (sql prefix), `R' (redis prefix),
+               ;; :: NOTE: avoid `r' (reminders), `s' (sql prefix), `R' (redis prefix), `B' (bigquery prefix),
                ;; :: `c'/`t' etc.
                :desc "Run command"        "d" #'my/project-run
                :desc "Stop server"        "S" #'my/project-stop
@@ -52,6 +52,16 @@
                 :desc "Saved commands"     "q" #'my/redis-run-saved
                 :desc "Delete saved"       "d" #'my/redis-delete-saved
                 :desc "Kill all Redis buffers" "K" #'my/redis-kill-all-buffers)
+
+               ;; :: BigQuery (modules/bq-browser.el) -- read-only, uses your gcloud login
+               (:prefix ("B" . "bigquery")
+                :desc "Browse tables"      "b" #'my/bq-browse
+                :desc "BigQuery scratch"   "s" #'my/bq-scratch
+                :desc "Table schema"       "d" #'my/bq-describe
+                :desc "Clear catalog cache" "r" #'my/bq-refresh-caches
+                :desc "gcloud re-login"    "L" #'my/bq-login
+                :desc "Who am I"           "w" #'my/bq-whoami
+                :desc "Kill all BQ buffers" "K" #'my/bq-kill-all-buffers)
 
                ;; :: Tools
                :desc "Toggle TSX engine"  "x" #'my/tsx-toggle-treesit
