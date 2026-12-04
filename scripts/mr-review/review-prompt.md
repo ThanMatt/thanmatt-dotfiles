@@ -14,6 +14,7 @@ Do this:
 4. Write your review to `${MR_DIR}/.mr-review.md` in this shape:
 
 ```
+MR: ${MR_URL}
 VERDICT: LGTM | CHANGES | NEEDS_HUMAN
 CONFIDENCE: high | medium | low
 SUMMARY: <one line>
@@ -27,4 +28,4 @@ SUMMARY: <one line>
 
 Use NEEDS_HUMAN whenever confidence is not high, the change touches auth/permissions, migrations or schema, billing, data isolation, infra/CI, or anything you could not verify by reading code.
 
-5. Finally run: `${MR_DONE} ${MR_DIR}/.mr-review.md` (it notifies me), then give me a short summary here and wait for my questions.
+5. Finally run: `${MR_DONE} ${MR_DIR}/.mr-review.md ${MR_URL}` (it notifies me), then give me a short summary here and wait for my questions.
