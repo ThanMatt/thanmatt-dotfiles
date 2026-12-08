@@ -39,6 +39,10 @@ focus_pane_right = "ctrl+l"
 # :: tmux: M-h/j/k/l resize — herdr only supports a resize mode (h/j/k/l inside it)
 resize_mode = "prefix+r"
 
+# :: jump between agents (wanted prefix+a n/p, but herdr has no multi-key chords)
+next_agent = "prefix+alt+n"
+previous_agent = "prefix+alt+p"
+
 # :: tmux: monitor-activity/visual-activity → in-app toasts
 [ui.toast]
 delivery = "system"
@@ -46,3 +50,18 @@ delivery = "system"
 [ui]
 agent_panel_sort = "spaces"
 show_agent_labels_on_pane_borders = true
+
+# :: agent rows: where it lives first, then what it's doing
+# :: (terminal_title_stripped = Claude's session name, minus the spinner glyph)
+[ui.sidebar.agents]
+rows = [
+  ["state_icon", "workspace", "tab"],
+  ["terminal_title_stripped"],
+]
+
+# :: space rows: herdr's default, pinned here so it's easy to tweak
+[ui.sidebar.spaces]
+rows = [
+  ["state_icon", "workspace"],
+  ["branch", "git_status"],
+]

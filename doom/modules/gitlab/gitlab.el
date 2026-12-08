@@ -35,6 +35,7 @@
 ;; ::   issues-dash  assigned issues dashboard
 ;; ::   pipelines    pipelines dashboard + watch / poll
 ;; ::   labels       toggle labels from an issue file
+;; ::   reviews      AI MR review dashboard (reads the review bot's files)
 (load! "core")
 (load! "issues")
 (load! "todos")
@@ -44,6 +45,7 @@
 (load! "issues-dash")
 (load! "pipelines")
 (load! "labels")
+(load! "reviews")
 
 ;; :: ------------------------------------------------------------
 ;; :: Leader keys -- every `SPC o' GitLab binding, in one place
@@ -82,6 +84,10 @@
 (map! :leader
       :prefix "o"
       :desc "GitLab Toggle Issue Label" "g L" #'my/gitlab-issue-toggle-label)
+
+(map! :leader
+      :prefix "o"
+      :desc "GitLab AI MR Reviews" "g v" #'my/gitlab-mr-reviews)
 
 (provide 'gitlab)
 ;;; gitlab.el ends here
