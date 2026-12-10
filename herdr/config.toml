@@ -36,6 +36,14 @@ focus_pane_down = "ctrl+j"
 focus_pane_up = "ctrl+k"
 focus_pane_right = "ctrl+l"
 
+# :: workspace nav (prefix+w): j/k move through workspaces like ↑/↓ (arrows kept).
+# :: herdr's default j/k there focus panes, so pane up/down move to ctrl+j/k to
+# :: match the ctrl+hjkl pane navigation above. h/l and ←/→ still focus panes left/right.
+navigate_workspace_up = ["up", "k"]
+navigate_workspace_down = ["down", "j"]
+navigate_pane_up = "ctrl+k"
+navigate_pane_down = "ctrl+j"
+
 # :: tmux: M-h/j/k/l resize — herdr only supports a resize mode (h/j/k/l inside it)
 resize_mode = "prefix+r"
 

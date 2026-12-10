@@ -1,0 +1,31 @@
+# :: herdr's server at login, so its workspaces (restored from session.json) and
+# :: the bots' tabs (scripts/mr-review, scripts/dd-alerts) exist without opening
+# :: a terminal first. Panes inherit this unit's environment, so it starts with
+# :: the graphical session (WAYLAND_DISPLAY is imported by then) and through
+# :: session-env.sh, which adds the PATH and GITLAB_* the launcher-started apps get.
+# ::
+# :: graphical-session.target is reached under sway (sway-systemd). Under the
+# :: Hyprland config it refuses activation (see hypr-new/hyprland.lua), so there
+# :: herdr still starts with the first terminal.
+[Unit]
+Description=herdr server (persistent terminal workspaces for AI agents)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# :: A terminal may already have started a server: skip, don't fail. (`herdr status`
+# :: exits 0 either way; only its text tells.)
+ExecCondition=/bin/sh -c '%h/.local/bin/herdr status server | grep -qx "status: not running"'
+ExecStart=%h/.config/sway/scripts/session-env.sh %h/.local/bin/herdr server
+# :: Saves the session and closes the panes.
+ExecStop=%h/.local/bin/herdr server stop
+# :: Signal only the server: it owns its panes, and an (experimental)
+# :: `herdr update --handoff` may hand them to a new server process that
+# :: control-group would kill along with the old one.
+KillMode=process
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

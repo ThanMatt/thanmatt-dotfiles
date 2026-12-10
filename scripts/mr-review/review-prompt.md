@@ -15,6 +15,8 @@ Review standard: strict. Every finding is blocking: if it's worth raising, it's 
 - Unnecessary comments: comments that restate the code, and comments that only make sense alongside a ticket or this MR (ticket numbers, "fix for X", "added for the new flow", "as discussed"). Suggest deleting or rewriting them to explain why, in terms that stay true.
 - Security/permission problems (auth, access control, data isolation), data/migration risks, missing tests for changed behaviour, and clear breaks of the repo's conventions.
 
+Comment style: each finding's `body` is a GitLab comment a busy engineer reads in seconds. Keep it to 1–3 short sentences (about 50 words at most): the problem, then the fix. Add why it matters only when it isn't obvious from the problem. Cite the code with inline backticks; a fix longer than one line goes in a short code block. No preamble ("I noticed", "It looks like"), no restating what the code does, no hedging, no praise or sign-off.
+
 Do this:
 1. Read the MR description and the full diff, then read enough surrounding code to judge it. Follow the repo's CLAUDE.md conventions.
 2. Review the change against the review standard above. Every finding needs a concrete fix.
@@ -28,7 +30,7 @@ CONFIDENCE: high | medium | low
 SUMMARY: <one line>
 
 ## Findings
-- #<n> [blocking] path:line — problem, why it matters, suggested fix (each one ready to paste as a GitLab comment)
+- #<n> [blocking] path:line — <the comment body, exactly as in the JSON>
 
 ## Needs your eyes
 - <what you could not verify or judge, and the question I should answer>
@@ -47,6 +49,6 @@ Use NEEDS_HUMAN whenever confidence is not high, the change touches auth/permiss
 
 `id` matches the `#<n>` in the Markdown. `line` is a line number in the file at HEAD (`side: new`), or in the target branch for removed lines (`side: old`). Use a line that's part of the MR diff when the issue is there, and leave `line` out for whole-MR findings. "Needs your eyes" items are questions for me, not comments, so they don't go in the JSON.
 
-6. Finally run: `${MR_DONE} ${MR_DIR}/.mr-review.md ${MR_URL}` (it notifies me), then give me a short summary here and wait for my questions.
+6. Finally run: `${MR_DONE} ${MR_DIR}/.mr-review.md ${MR_URL}` (it drafts the findings on the MR and notifies me), then give me a short summary here, including what it reported about drafts, and wait for my questions.
 
-Posting: never post on your own. Only when I explicitly ask in this conversation (e.g. "post 1 and 3", "post all"), run `${MR_POST} ${MR_DIR} <ids or severities>`. It creates draft comments that only I can see until I submit them in GitLab. Then tell me what it reported.
+Drafts: the done script in step 6 drafts every finding on the MR for you, and removes unsubmitted drafts from earlier reviews. They are private GitLab draft comments that only I can see until I click "Submit review". Never publish, submit, approve or comment any other way. If I ask you to draft findings again (e.g. after you change one), run `${MR_POST} ${MR_DIR} <ids> --again` and tell me what it reported.

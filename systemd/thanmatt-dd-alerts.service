@@ -1,0 +1,6 @@
+[Unit]
+Description=Have Claude investigate production Datadog monitors that are firing
+
+[Service]
+Type=oneshot
+ExecStart=%h/thanmatt-dotfiles/scripts/dd-alerts/dd-alerts-poll.sh

@@ -1,0 +1,12 @@
+[Unit]
+Description=Poll Datadog for firing monitors every 2 minutes
+
+[Timer]
+# :: Relative to login (the user manager starting), so the first poll after the
+# :: machine comes on also picks up alerts that are still firing, and catches up
+# :: on ones that fired and recovered meanwhile (CATCHUP_MAX_HOURS).
+OnStartupSec=1min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

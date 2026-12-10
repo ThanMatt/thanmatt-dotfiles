@@ -33,6 +33,7 @@ REVIEW_CLAUDE_CONFIG_DIR="${REVIEW_CLAUDE_CONFIG_DIR:-}"     # Claude account/co
 REVIEW_AGENT="${REVIEW_AGENT:-}"                             # Claude subagent to review as (claude --agent); empty = none
 REREVIEW="${REREVIEW:-1}"                                    # re-review when an MR gets new commits (1/0)
 REREVIEW_SETTLE_MIN="${REREVIEW_SETTLE_MIN:-10}"             # ...once its head has been unchanged this long
+HOLD_AUTO_MERGE="${HOLD_AUTO_MERGE:-1}"                      # cancel auto-merge while I have unsubmitted drafts (1/0)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mr-review"
 MR_STATE_DIR="$STATE_DIR/mrs"                                # one file per MR: what was reviewed, by which agent
 SEEN="$STATE_DIR/seen"                                        # legacy (pre re-review) list of handled MRs
@@ -94,7 +95,8 @@ esac
 me="$(glab api user | jq -r .username)"
 mrs="$(glab api "merge_requests?scope=all&state=opened&reviewer_username=$me&per_page=100" \
   | jq -c '.[] | select(.draft | not) | {key: .references.full, iid, sha, title, author: .author.username,
-           source_branch, target_branch, web_url, project: (.references.full | split("!")[0])}')"
+           source_branch, target_branch, web_url, project: (.references.full | split("!")[0]),
+           auto_merge: (.merge_when_pipeline_succeeds == true)}')"
 
 # :: First ever run: record what's already open so we don't open a dozen tabs.
 if [[ ! -f "$SEEN" && -z "$(ls -A "$MR_STATE_DIR")" && "$mode" == poll ]]; then
@@ -241,6 +243,15 @@ now="$(date +%s)"
 while IFS= read -r mr; do
   [[ -z "$mr" ]] && continue
   mr_vars "$mr"
+
+  # :: Auto-merge on while my drafts are unsubmitted: cancel it (drafts don't block merging).
+  if [[ "$HOLD_AUTO_MERGE" == 1 && "$mode" == poll && "$(jq -r .auto_merge <<<"$mr")" == true ]]; then
+    if out="$("$SCRIPT_DIR/mr-review-hold.sh" "$url" --notify 2>&1)"; then
+      [[ -n "$out" ]] && log "$key: $out"
+    else
+      log "$key: hold failed: $out"
+    fi
+  fi
 
   if [[ "$mode" == only ]]; then
     [[ "$key" == "$only" ]] || continue

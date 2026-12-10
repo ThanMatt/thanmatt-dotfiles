@@ -2,6 +2,7 @@ fish/conf.d/*
 
 **/.DS_Store
 fish/fish_variables
+__pycache__/
 
 # :: Machine-local session env (employer GitLab ids) -- .example IS tracked.
 sway/scripts/session-env.local.sh
@@ -23,7 +24,12 @@ herdr/*
 # :: of this repo, so a fresh clone (or `git add -f') wouldn't be protected.
 fish/functions/ssm-*.fish
 fish/functions/claude-*.fish
+fish/functions/aws-*.fish
 
 # :: MR review bot: employer paths and codebase-specific review focus.
 scripts/mr-review/config.local.sh
 scripts/mr-review/review-prompt.local.md
+
+# :: Datadog alert bot: employer paths and codebase-specific investigation focus.
+scripts/dd-alerts/config.local.sh
+scripts/dd-alerts/investigate-prompt.local.md

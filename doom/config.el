@@ -1596,6 +1596,7 @@ shrink (DELTA columns, default 10)."
 (load! "modules/denote")        ; :: reference notes + journal (denote)
 (load! "modules/fonts")       ; :: repairs the font shrink after `doom/reload'
 (load! "modules/gitlab/gitlab") ; :: entry point -- loads the rest of modules/gitlab/
+(load! "modules/datadog-alerts") ; :: after gitlab -- reuses gitlab/reviews.el's readers (SPC o D)
 (load! "modules/dashboard")     ; :: after gitlab -- it references gitlab functions
 (load! "modules/snippet")
 (load! "modules/schema")        ; :: API schema endpoint navigation

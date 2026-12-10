@@ -23,6 +23,8 @@ font pango:FiraCode Nerd Font Mono 8
 
 for_window [app_id="org.gnome.Nautilus"] floating enable
 for_window [app_id="qalculate-gtk"] floating enable
+# :: Post-recording trim/sound editor -- scripts/rec-edit.py, opened by wf-record.sh.
+for_window [app_id="dotfiles.RecEdit"] floating enable, resize set 980 720, move position center
 
 # :: Floating emacsclient frame ($mod+n) -- see scripts/emacs-float.sh. That
 # :: script pins the frame's `title' parameter to "notes" so this rule has
@@ -215,6 +217,9 @@ bindsym $mod+Shift+r exec ~/.config/sway/scripts/wf-record.sh toggle
 
 # :: Same, but the whole focused output, and with system audio.
 bindsym $mod+alt+r exec ~/.config/sway/scripts/wf-record.sh output audio
+
+# :: Reopen the newest recording in the trim/sound editor.
+bindsym $mod+ctrl+r exec ~/.config/sway/scripts/wf-record.sh edit
 
 
 

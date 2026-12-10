@@ -402,6 +402,8 @@ hl.bind(
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("~/.config/sway/scripts/wf-record.sh toggle")) -- :: region -> record
 -- :: Whole focused monitor, with system audio (the default PipeWire sink monitor).
 hl.bind(mainMod .. " + ALT + R", hl.dsp.exec_cmd("~/.config/sway/scripts/wf-record.sh output audio"))
+-- :: Reopen the newest recording in the trim/sound editor (rec-edit.py).
+hl.bind(mainMod .. " + CTRL + R", hl.dsp.exec_cmd("~/.config/sway/scripts/wf-record.sh edit"))
 
 --------------------------------------------------------------------------------
 -- Focus (vim keys + arrows)  — Sway `focus left/down/up/right`
@@ -657,6 +659,15 @@ hl.window_rule({
 	size = "1100 750",
 	center = true,
 	border_size = 3,
+})
+
+-- :: Post-recording trim/sound editor (sway/scripts/rec-edit.py).
+hl.window_rule({
+	name = "float-rec-edit",
+	match = { class = "^(dotfiles\\.RecEdit)$" },
+	float = true,
+	size = "980 720",
+	center = true,
 })
 
 -- Ignore maximize requests from all apps.

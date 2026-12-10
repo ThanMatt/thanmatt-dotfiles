@@ -3,7 +3,8 @@
 # :: Region screen recording -- the macOS Cmd+Shift+5 equivalent. Bound to
 # :: $mod+shift+r in ../config and in ../../hypr-new/hyprland.lua: first press
 # :: picks a region with slurp and starts recording, second press stops it and
-# :: puts the file path on the clipboard.
+# :: puts the file path on the clipboard and opens rec-edit.py on it (preview,
+# :: trim, add a sound, save / save as / delete). REC_EDIT=0 skips the editor.
 # ::
 # :: Lives under sway/scripts but is WM-agnostic and shared by both configs, the
 # :: same way audio-routing.sh and calc.sh are -- everything here is wlroots
@@ -14,13 +15,14 @@
 # :: single key cannot both start and stop a long-running recorder -- hence the
 # :: pidfile toggle, same shape as chill-mode.sh's state file.
 # ::
-# :: usage: wf-record.sh [toggle|region|output|stop|status] [audio]
+# :: usage: wf-record.sh [toggle|region|output|stop|status|edit] [audio]
 # ::   toggle -- what the keybind calls; region if idle, stop if recording
 # ::   region -- always start a new region recording (no-op if already running)
 # ::   output -- record the whole focused output instead of a region
 # ::   audio  -- optional 2nd arg; also captures the default PipeWire sink
 
 dir="$HOME/Videos/Recordings"
+editor="$(dirname "$0")/rec-edit.py"
 # :: PID, not state: XDG_RUNTIME_DIR is cleared on logout, so a stale pidfile
 # :: can't outlive the session that owned the process.
 run_dir="${XDG_RUNTIME_DIR:-/tmp}"
@@ -122,6 +124,18 @@ stop() {
 	# :: path anyway.
 	[ -n "$out" ] && printf '%s' "$out" | wl-copy
 	notify-send -t 3000 "Recording" "Saved ${out##*/} — path copied"
+
+	# :: setsid for the same reason as the recorder: outlive the keybind's shell.
+	[ "${REC_EDIT:-1}" = 1 ] && [ -s "$out" ] && edit "$out"
+}
+
+edit() {
+	file=${1:-$(ls -t "$dir"/*.mp4 2>/dev/null | head -n 1)}
+	[ -n "$file" ] || {
+		notify-send -t 2000 "Recording" "No recordings in $dir"
+		return 0
+	}
+	setsid "$editor" "$file" >"$run_dir/rec-edit.log" 2>&1 &
 }
 
 case "${1:-toggle}" in
@@ -134,11 +148,14 @@ region | output)
 stop)
 	stop
 	;;
+edit)
+	edit
+	;;
 status)
 	if recording; then echo 1; else echo 0; fi
 	;;
 *)
-	echo "usage: wf-record.sh [toggle|region|output|stop|status] [audio]" >&2
+	echo "usage: wf-record.sh [toggle|region|output|stop|status|edit] [audio]" >&2
 	exit 1
 	;;
 esac
