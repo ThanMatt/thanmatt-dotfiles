@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# :: Termux:Widget button -- *MR Reviews* (SPC o g v on the laptop).
+exec emacs-remote '(my/gitlab-mr-reviews)'

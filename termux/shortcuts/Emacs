@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# :: Termux:Widget button -- a plain frame on the laptop's "notes" daemon.
+exec emacs-remote
