@@ -17,7 +17,9 @@
 ;; ::     Earlier reviews  older reviews of the same MR (.mr-review.<sha>.md)
 ;; ::
 ;; :: P on a finding drafts it on GitLab through mr-review-post.sh (drafts
-;; :: stay private until you submit the review). MRs that mr-review-clean.sh
+;; :: stay private until you submit the review). R reviews the MR again from
+;; :: scratch in a new session (mr-review-poll.sh --only), also for one stuck on
+;; :: REVIEWING because its session died. MRs that mr-review-clean.sh
 ;; :: has finished keep their files in $STATE_DIR/archive/; `a' shows those.
 ;; :: WT_ROOT is read from scripts/mr-review/config.local.sh, as the bot reads it.
 
@@ -270,7 +272,7 @@ ARCHIVED means DIR is under the archive (the MR is finished)."
           (insert (my/mr-reviews--indent (plist-get r :summary) "  ") "\n"))
         (unless (plist-get r :md-file)
           (insert (my/mr-reviews--indent
-                   (my/mr-reviews--fl "No .mr-review.md yet: Claude is still reviewing, or stopped early."
+                   (my/mr-reviews--fl "No .mr-review.md yet: Claude is still reviewing, or stopped early (R restarts it)."
                                       'font-lock-comment-face)
                    "  ")
                   "\n"))
@@ -306,7 +308,7 @@ ARCHIVED means DIR is under the archive (the MR is finished)."
       (insert "\n"))))
 
 (defconst my/mr-reviews-help
-  "TAB fold  1-4 depth  RET open  P draft on GitLab  y copy  b browser  m magit  J json  a finished  r refresh  q quit")
+  "TAB fold  1-4 depth  RET open  P draft on GitLab  R re-review  y copy  b browser  m magit  J json  a finished  r refresh  q quit")
 
 (defun my/mr-reviews--insert-header (reviews)
   (let ((open (seq-remove (lambda (r) (plist-get r :archived)) reviews))
@@ -478,12 +480,57 @@ Drafts are visible only to you until you submit the review in GitLab."
                               (if f (concat "#" selection) selection) (plist-get r :short)))
         (my/mr-reviews--run-post (current-buffer) r selection nil)))))
 
+(defun my/mr-reviews--run-rereview (dash r force)
+  "Have the bot review R again in a new session; redraw DASH when it started.
+FORCE starts it even though the MR's current session is still busy."
+  (let* ((out (get-buffer-create "*mr-review-rereview*"))
+         (short (plist-get r :short))
+         (cmd (append (list (expand-file-name "mr-review-poll.sh" my/mr-review-scripts-dir)
+                            "--only" (plist-get r :key))
+                      (and force '("--force")))))
+    (with-current-buffer out
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert "$ " (mapconcat #'shell-quote-argument cmd " ") "\n\n")))
+    (message "Starting a new review of %s..." short)
+    (make-process
+     :name "mr-review-rereview" :buffer out :command cmd :noquery t
+     :sentinel
+     (lambda (proc _event)
+       (when (memq (process-status proc) '(exit signal))
+         (let ((code (process-exit-status proc)))
+           (cond
+            ((and (= code 4) (not force))
+             (if (y-or-n-p (format "%s still has a busy review session. Start a second one anyway? " short))
+                 (my/mr-reviews--run-rereview dash r t)
+               (message "Left the running review of %s alone" short)))
+            ((= code 0) (message "%s is being reviewed again" short))
+            (t (display-buffer out)
+               (message "Review of %s didn't start (exit %d); see *mr-review-rereview*" short code)))
+           (when (buffer-live-p dash)
+             (with-current-buffer dash (my/mr-reviews-refresh)))))))))
+
+(defun my/mr-reviews-rereview ()
+  "Review the MR at point again from scratch, in a new Claude session.
+Use it when a review never finished, or to get a second one.  A review that is
+already there is kept under Earlier reviews."
+  (interactive)
+  (let ((r (my/mr-reviews--review)))
+    (when (plist-get r :archived) (user-error "This MR is finished"))
+    (unless (plist-get r :key) (user-error "Don't know which GitLab project this MR is in"))
+    (when (y-or-n-p (format (if (plist-get r :md-file)
+                                "Review %s again? The current review moves to Earlier reviews. "
+                              "Restart the review of %s? ")
+                            (plist-get r :short)))
+      (my/mr-reviews--run-rereview (current-buffer) r nil))))
+
 (defvar my/mr-reviews-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "RET") #'my/mr-reviews-visit)
     (define-key map (kbd "o") #'my/mr-reviews-open-md)
     (define-key map (kbd "J") #'my/mr-reviews-open-json)
     (define-key map (kbd "P") #'my/mr-reviews-post)
+    (define-key map (kbd "R") #'my/mr-reviews-rereview)
     (define-key map (kbd "y") #'my/mr-reviews-copy)
     (define-key map (kbd "b") #'my/mr-reviews-browse)
     (define-key map (kbd "m") #'my/mr-reviews-magit)
@@ -518,6 +565,7 @@ Drafts are visible only to you until you submit the review in GitLab."
     "o" #'my/mr-reviews-open-md
     "J" #'my/mr-reviews-open-json
     "P" #'my/mr-reviews-post
+    "R" #'my/mr-reviews-rereview
     "y" #'my/mr-reviews-copy
     "b" #'my/mr-reviews-browse
     "m" #'my/mr-reviews-magit

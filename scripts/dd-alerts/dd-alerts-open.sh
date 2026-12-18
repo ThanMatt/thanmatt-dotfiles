@@ -24,8 +24,8 @@ if [[ -n "$agent" ]] && herdr agent get "$agent" >/dev/null 2>&1; then
   echo "Focused $agent in herdr → $HERDR_WORKSPACE_LABEL"
   exit 0
 fi
-if [[ -n "$unit" ]] && systemctl --user is-active --quiet "$unit" 2>/dev/null; then
-  echo "Claude is still investigating in the background ($unit); open it when it has finished" >&2
+if investigation_running "$dir"; then
+  echo "Claude is still investigating in the background${unit:+ ($unit)}; open it when it has finished" >&2
   exit 3
 fi
 

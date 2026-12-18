@@ -13,7 +13,12 @@ DD_ALERTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [[ -f "$DD_ALERTS_DIR/config.local.sh" ]] && . "$DD_ALERTS_DIR/config.local.sh"
 
 DD_SITE="${DD_SITE:-datadoghq.com}"                          # Datadog site (app.<site>, api.<site>)
-DD_TOKEN_CMD="${DD_TOKEN_CMD:-secret-tool lookup service datadog-pat account dd-alerts}"
+# :: Prints the Datadog token: the macOS Keychain, else the Secret Service keyring.
+if [[ "$(uname -s)" == Darwin ]]; then
+  DD_TOKEN_CMD="${DD_TOKEN_CMD:-security find-generic-password -s datadog-pat -a dd-alerts -w}"
+else
+  DD_TOKEN_CMD="${DD_TOKEN_CMD:-secret-tool lookup service datadog-pat account dd-alerts}"
+fi
 DD_MONITOR_TAGS="${DD_MONITOR_TAGS:-}"                       # only monitors with these tags (comma-separated)
 PROD_ENVS="${PROD_ENVS:-prod production}"                    # env tag values that mean production
 REPOS_ROOT="${REPOS_ROOT:-$HOME/dev}"                        # local clones: $REPOS_ROOT/<repo>
@@ -25,6 +30,7 @@ HERDR_WORKSPACE_LABEL="${HERDR_WORKSPACE_LABEL:-alerts}"     # herdr workspace f
 ALERT_CLAUDE_CONFIG_DIR="${ALERT_CLAUDE_CONFIG_DIR:-}"       # Claude account/config; empty = ~/.claude
 ALERT_AGENT="${ALERT_AGENT:-}"                               # Claude subagent to investigate as; empty = none
 CATCHUP_MAX_HOURS="${CATCHUP_MAX_HOURS:-24}"                 # look back this far for alerts missed while off
+CLAUDE_BIN="${CLAUDE_BIN:-claude}"                           # claude executable for background runs
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dd-alerts"
 OUT_ROOT="${OUT_ROOT:-$STATE_DIR/alerts}"                    # one folder per alert episode
 LOG="$STATE_DIR/poll.log"
@@ -47,6 +53,20 @@ meta_set() {
   local dir="$1" filter="$2"; shift 2
   [[ -f "$dir/meta.json" ]] || return 0
   jq "$@" "$filter" "$dir/meta.json" >"$dir/meta.json.tmp" && mv "$dir/meta.json.tmp" "$dir/meta.json"
+}
+
+# :: Is the background investigation in <dir> still running? A systemd unit on
+# :: Linux; a process id elsewhere (launchd, or no systemd-run).
+investigation_running() {
+  local unit pid
+  unit="$(meta_get "$1" .unit)"; pid="$(meta_get "$1" .pid)"
+  if [[ -n "$unit" ]]; then
+    systemctl --user is-active --quiet "$unit" 2>/dev/null
+  elif [[ -n "$pid" ]]; then
+    kill -0 "$pid" 2>/dev/null && [[ "$(ps -p "$pid" -o command= 2>/dev/null)" == *claude* ]]
+  else
+    return 1
+  fi
 }
 
 # :: Print the id of the herdr workspace for investigations, creating it if needed.

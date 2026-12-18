@@ -1,8 +1,10 @@
 # :: Copy to config.local.sh (gitignored) and adjust for this machine.
 DD_SITE="datadoghq.com"               # Datadog site: datadoghq.com (US1), us5.datadoghq.com, datadoghq.eu, ...
-# :: Prints a Datadog personal access token with the monitors_read scope. Store one with:
-# ::   secret-tool store --label='Datadog PAT (dd-alerts)' service datadog-pat account dd-alerts
-DD_TOKEN_CMD="secret-tool lookup service datadog-pat account dd-alerts"
+# :: A command that prints a Datadog personal access token (scope: monitors_read).
+# :: The default reads it from the keyring, where you store it with:
+# ::   Linux: secret-tool store --label='Datadog PAT (dd-alerts)' service datadog-pat account dd-alerts
+# ::   macOS: security add-generic-password -s datadog-pat -a dd-alerts -U -w
+# DD_TOKEN_CMD="secret-tool lookup service datadog-pat account dd-alerts"   # macOS: security find-generic-password -s datadog-pat -a dd-alerts -w
 DD_MONITOR_TAGS=""                    # only monitors with these tags, comma-separated (e.g. "team:core"); empty = all
 PROD_ENVS="prod production"           # env tag values that count as production; other envs are ignored
 REPOS_ROOT="$HOME/dev"                # local clones live at $REPOS_ROOT/<repo>

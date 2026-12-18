@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- :: macOS equivalent of systemd/thanmatt-dd-alerts.{service,timer}: poll Datadog
+     :: every 2 minutes, and at login (which also catches up on alerts missed while
+     :: the Mac was off or asleep). AbandonProcessGroup keeps the background Claude
+     :: investigations the poll starts alive after it exits; launchd would otherwise
+     :: kill them with it. Install/remove with launchd/install.sh dd-alerts. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.thanmatt.dd-alerts</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>exec "$HOME/thanmatt-dotfiles/scripts/dd-alerts/dd-alerts-poll.sh"</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>120</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/com.thanmatt.dd-alerts.err</string>
+</dict>
+</plist>

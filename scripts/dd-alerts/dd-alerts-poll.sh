@@ -5,7 +5,7 @@
 # :: Claude); doom/modules/datadog-alerts.el (SPC o D) shows them all.
 # :: Machine-specific values live in config.local.sh (gitignored; see config.example.sh).
 # ::
-# :: Run by systemd/thanmatt-dd-alerts.timer. Usage:
+# :: Run by systemd/thanmatt-dd-alerts.timer (Linux) or launchd (macOS). Usage:
 # ::   dd-alerts-poll.sh                normal poll
 # ::   dd-alerts-poll.sh --dry-run      print what would happen, change nothing
 # ::   dd-alerts-poll.sh --only <id>    investigate monitor <id> now (its most recently
@@ -24,7 +24,9 @@
 # :: monitor doesn't say which env a group is in, Claude checks that first.
 # ::
 # :: Needs: curl, jq, git, claude; herdr for tabs; systemd-run (else nohup) for
-# :: background runs. DD_ALERTS_HEADLESS=1 forces background runs (for testing).
+# :: background runs. macOS: launchd/com.thanmatt.dd-alerts.plist runs it.
+# :: Testing: DD_ALERTS_HEADLESS=1 forces background runs, DD_ALERTS_NO_SYSTEMD=1
+# :: takes the macOS (nohup) path, CLAUDE_BIN=<stub> swaps the claude binary.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(cd "$(dirname "$0")" && pwd -P)/lib.sh"
@@ -275,7 +277,7 @@ render_prompt() {   # :: <mode> <dir>
   printf '%s\n' "$text"
 }
 
-L_HOW="" L_AGENT="" L_UNIT=""
+L_HOW="" L_AGENT="" L_UNIT="" L_PID=""
 
 launch_tab() {   # :: <dir> <session id>
   local dir="$1" sid="$2" ws tab pane tabid name tries=0 tab_env=()
@@ -306,11 +308,13 @@ launch_tab() {   # :: <dir> <session id>
 
 # :: Headless `claude -p` in its own transient systemd unit, so it outlives this
 # :: oneshot poll service (systemd would kill a plain background child with it).
+# :: Without systemd (macOS) it is a nohup'd child: the launchd job sets
+# :: AbandonProcessGroup so it survives the poll, and its pid goes in meta.json.
 launch_headless() {   # :: <dir> <session id>
   local dir="$1" sid="$2" bin unit e envs=("PATH=$PATH") se=()
-  bin="$(command -v claude)" || return 1
+  bin="$(command -v "$CLAUDE_BIN")" || return 1
   [[ -n "$ALERT_CLAUDE_CONFIG_DIR" ]] && envs+=("CLAUDE_CONFIG_DIR=$ALERT_CLAUDE_CONFIG_DIR")
-  if command -v systemd-run >/dev/null 2>&1; then
+  if [[ "${DD_ALERTS_NO_SYSTEMD:-0}" != 1 ]] && command -v systemd-run >/dev/null 2>&1; then
     unit="dd-alert-$key-$now"
     for e in "${envs[@]}"; do se+=(--setenv "$e"); done
     systemd-run --user --quiet --collect --unit "$unit" --working-directory "$INVESTIGATE_CWD" "${se[@]}" \
@@ -321,6 +325,7 @@ launch_headless() {   # :: <dir> <session id>
   else
     ( cd "$INVESTIGATE_CWD" && exec env "${envs[@]}" nohup "$bin" -p --session-id "$sid" --name "alert-$c_id" \
         "${CLAUDE_ARGS[@]}" <"$dir/prompt.md" >>"$dir/claude.log" 2>&1 ) &
+    L_PID=$!
     disown
   fi
 }
@@ -331,7 +336,7 @@ launch() {   # :: <mode> <dir>
   sid="$(new_uuid)"
   render_prompt "$emode" "$dir" >"$dir/prompt.md"
   claude_args "$dir"
-  L_HOW="" L_AGENT="" L_UNIT=""
+  L_HOW="" L_AGENT="" L_UNIT="" L_PID=""
   if [[ "$emode" == alert || "$emode" == escalated || "$mode" == only ]] \
      && [[ "${DD_ALERTS_HEADLESS:-0}" != 1 ]] && launch_tab "$dir" "$sid"; then
     L_HOW=tab
@@ -343,11 +348,11 @@ launch() {   # :: <mode> <dir>
     return 1
   fi
   meta_set "$dir" '. + {session_id: $sid, launched: $how, agent: (if $a == "" then null else $a end),
-      unit: (if $u == "" then null else $u end), cwd: $cwd,
+      unit: (if $u == "" then null else $u end), pid: (if $p == "" then null else ($p | tonumber) end), cwd: $cwd,
       claude_config_dir: (if $cc == "" then null else $cc end), prod_worktrees: $wt, started_at: $t}' \
-    --arg sid "$sid" --arg how "$L_HOW" --arg a "$L_AGENT" --arg u "$L_UNIT" --arg cwd "$INVESTIGATE_CWD" \
+    --arg sid "$sid" --arg how "$L_HOW" --arg a "$L_AGENT" --arg u "$L_UNIT" --arg p "$L_PID" --arg cwd "$INVESTIGATE_CWD" \
     --arg cc "$ALERT_CLAUDE_CONFIG_DIR" --argjson wt "$PROD_JSON" --argjson t "$now"
-  log "$key: $emode investigation started ($L_HOW ${L_AGENT}${L_UNIT}) in $dir"
+  log "$key: $emode investigation started ($L_HOW ${L_AGENT}${L_UNIT}${L_PID:+pid $L_PID}) in $dir"
   where="in the background"; [[ "$L_HOW" == tab ]] && where="in herdr → $HERDR_WORKSPACE_LABEL"
   local grp=""; [[ "$c_group" != "*" ]] && grp=" · $c_group"
   case "$emode" in
@@ -377,7 +382,7 @@ start_episode() {   # :: <mode>: new investigation folder for the current candid
 
 # :: The WARN triage turned into an ALERT: investigate fully, in the same folder.
 escalate() {
-  if [[ -n "$S_UNIT" ]] && systemctl --user is-active --quiet "$S_UNIT" 2>/dev/null; then
+  if investigation_running "$S_DIR"; then
     log "$key: escalated to ALERT while the WARN triage is still running; next poll will take it"
     return 1
   fi
@@ -457,7 +462,7 @@ while IFS= read -r line; do
     emode=missed
     case "$c_status" in Alert) emode=alert ;; Warn) emode=warn ;; esac
     start_episode "$emode"
-    echo "Investigating $c_title [$c_group] ($emode, $L_HOW${L_AGENT:+: herdr agent $L_AGENT}${L_UNIT:+: unit $L_UNIT})"
+    echo "Investigating $c_title [$c_group] ($emode, $L_HOW${L_AGENT:+: herdr agent $L_AGENT}${L_UNIT:+: unit $L_UNIT}${L_PID:+: pid $L_PID})"
     echo "  $E_DIR"
     continue
   fi

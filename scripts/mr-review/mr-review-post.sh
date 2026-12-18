@@ -72,8 +72,12 @@ fi
 # :: it for findings still open). It goes into each comment as a hidden marker, so a
 # :: submitted thread can be matched to its finding later. Written back into the JSON
 # :: so the next review can read it from the archived copy.
+# :: A second review of the same commit (<sha>.old lines, see mr-review-poll.sh) gets
+# :: its own prefix, or its #1 would look like the first review's submitted #1.
+prefix="${review_sha:0:8}"
+grep -q "^$review_sha\.old " "$posted_file" && prefix+="-$(date +%m%d%H%M)"
 tmp="$json.tmp.$$"
-jq --arg r "${review_sha:0:8}" 'if .findings then .findings |= map(.key //= ($r + "-" + (.id | tostring))) else . end' \
+jq --arg r "$prefix" 'if .findings then .findings |= map(.key //= ($r + "-" + (.id | tostring))) else . end' \
   "$json" >"$tmp" && mv "$tmp" "$json"
 marker() { printf '<!-- mr-review:%s -->' "$1"; }
 

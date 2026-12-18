@@ -128,9 +128,47 @@
 ;; :: attaches). This file is lexical-binding, so without the declaration the
 ;; :: `let' below would bind it lexically -- i.e. do nothing at all.
 (defvar org--warnings)
+(defvar org-agenda-files)               ;; :: same reason: let-bound below
+
+;; ──────────────────────────────────────────────────────
+;; :: Always-on vaults -- reminders that notify whichever vault is active
+;; ──────────────────────────────────────────────────────
+;; :: appt is fed from `org-agenda-files', which vault.el scopes to the ACTIVE
+;; :: vault. Fine for tasks, wrong for reminders: Orgzly on the phone writes
+;; :: personal reminders into personal/reminders.org while Emacs sits in the
+;; :: work vault all day, and those would never pop on the desktop. So the
+;; :: vaults listed here always feed appt (and the missed-reminder catch-up),
+;; :: labelled "[vault]" so they're told apart. The agenda, `SPC d r' and
+;; :: `SPC d n' stay on the active vault.
+
+(defvar my/reminders-always-vaults '("personal")
+  ":: vaults whose reminders.org always feeds desktop notifications, whichever
+   vault is active. A vault that doesn't exist on this machine is skipped.")
+
+(defun my/reminders--extras ()
+  ":: (VAULT . FILE) for each `my/reminders-always-vaults' reminders.org that
+   exists and isn't already the active vault's `my/reminders-file'"
+  (when (fboundp 'my/vault-list)
+    (let ((vaults (my/vault-list)) out)
+      (dolist (v my/reminders-always-vaults (nreverse out))
+        (let ((f (expand-file-name "reminders.org" (my/vault-dir v))))
+          (when (and (member v vaults)
+                     (file-exists-p f)
+                     (not (and (file-exists-p my/reminders-file)
+                               (file-equal-p f my/reminders-file))))
+            (push (cons v f) out)))))))
+
+(defun my/reminders-extra-file-p (file)
+  ":: non-nil if FILE is one of the always-on reminders files (see
+   `my/reminders--extras'). vault-sync.el uses this to re-arm appt when the
+   phone edits one that isn't in the active vault's agenda."
+  (and file
+       (seq-some (lambda (c) (file-equal-p file (cdr c)))
+                 (my/reminders--extras))))
 
 (defun my/reminders-sync-appt ()
-  ":: rebuild appt's schedule from the agenda (run on save + daily rollover)"
+  ":: rebuild appt's schedule from the agenda (run on save + daily rollover),
+   plus the always-on vaults' reminders (see `my/reminders-always-vaults')"
   (interactive)
   ;; :: This runs UNATTENDED -- idle timer at startup, midnight rollover, on save
   ;; :: -- and `org-agenda-to-appt' reaches `org-element-cache-map', which fires
@@ -149,7 +187,17 @@
   (let ((warning-minimum-log-level :error)
         (warning-minimum-level     :error)
         (org--warnings             nil))
-    (org-agenda-to-appt t)))
+    (org-agenda-to-appt t)
+    ;; :: Then each always-on vault on top (REFRESH nil = add, don't clear),
+    ;; :: with the agenda narrowed to that one file. Entries this pass added are
+    ;; :: the ones not already in the list -- prefix those with the vault name.
+    (pcase-dolist (`(,vault . ,file) (my/reminders--extras))
+      (let ((before appt-time-msg-list))
+        (let ((org-agenda-files (list file)))
+          (org-agenda-to-appt nil))
+        (dolist (entry appt-time-msg-list)
+          (unless (memq entry before)
+            (setcar (cdr entry) (format "[%s] %s" vault (cadr entry)))))))))
 
 ;; :: prime appt shortly after startup, then refresh each midnight for the new day
 ;; :: (`my/reminders--startup' below also runs the missed-reminder catch-up)
@@ -200,27 +248,32 @@
 
 (defun my/reminders--scheduled-between (from to)
   ":: (TIME . LABEL) for every not-DONE reminder scheduled in [FROM, TO), oldest
-   first. Read in a throwaway buffer with mode hooks delayed so this never
-   touches -- or is confused by -- a live reminders.org buffer."
-  (when (file-exists-p my/reminders-file)
-    (let (hits)
-      (with-temp-buffer
-        (insert-file-contents my/reminders-file)
-        (delay-mode-hooks (org-mode))
-        (org-map-entries
-         (lambda ()
-           (let ((sched (org-get-scheduled-time nil)))
-             (when (and sched
-                        (not (org-entry-is-done-p))
-                        (time-less-p sched to)
-                        (not (time-less-p sched from)))
-               (push (cons sched
-                           (concat (format-time-string "%a %H:%M" sched)
-                                   " · " (org-get-heading t t t t)
-                                   (when-let ((desc (org-entry-get nil "DESC")))
-                                     (concat " -- " desc))))
-                     hits))))))
-      (sort hits (lambda (a b) (time-less-p (car a) (car b)))))))
+   first -- from the active vault's reminders.org and every always-on vault's
+   (`my/reminders-always-vaults', labelled \"[vault]\"). Read in a throwaway
+   buffer with mode hooks delayed so this never touches -- or is confused by --
+   a live reminders.org buffer."
+  (let (hits)
+    (pcase-dolist (`(,vault . ,file)
+                   (cons (cons nil my/reminders-file) (my/reminders--extras)))
+      (when (file-exists-p file)
+        (with-temp-buffer
+          (insert-file-contents file)
+          (delay-mode-hooks (org-mode))
+          (org-map-entries
+           (lambda ()
+             (let ((sched (org-get-scheduled-time nil)))
+               (when (and sched
+                          (not (org-entry-is-done-p))
+                          (time-less-p sched to)
+                          (not (time-less-p sched from)))
+                 (push (cons sched
+                             (concat (when vault (format "[%s] " vault))
+                                     (format-time-string "%a %H:%M" sched)
+                                     " · " (org-get-heading t t t t)
+                                     (when-let ((desc (org-entry-get nil "DESC")))
+                                       (concat " -- " desc))))
+                       hits))))))))
+    (sort hits (lambda (a b) (time-less-p (car a) (car b))))))
 
 (defun my/reminders-check-missed (&optional full)
   ":: announce reminders that came due while Emacs wasn't running. Called on

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- :: macOS equivalent of systemd/thanmatt-herdr.service: start herdr's server at
+     :: login so its workspaces (restored from its session file) and the bots' tabs
+     :: exist without opening a terminal first. This job only launches the server
+     :: and exits; the server is detached (AbandonProcessGroup), so re-running
+     :: launchd/install.sh never kills it or its panes. Does nothing if a server is
+     :: already running (`herdr status` exits 0 either way; only its text tells).
+     :: Install/remove with launchd/install.sh herdr. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.thanmatt.herdr</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; herdr status server 2>/dev/null | grep -qx "status: not running" || exit 0; nohup herdr server >/dev/null 2>&amp;1 &amp;</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>StandardErrorPath</key>
+  <string>/tmp/com.thanmatt.herdr.err</string>
+</dict>
+</plist>

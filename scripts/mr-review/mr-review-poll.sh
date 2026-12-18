@@ -9,7 +9,8 @@
 # ::   mr-review-poll.sh            normal poll
 # ::   mr-review-poll.sh --seed     mark every currently-open MR as seen, launch nothing
 # ::   mr-review-poll.sh --dry-run  print what would launch, change nothing
-# ::   mr-review-poll.sh --only <group/project!iid>   (re)review one MR now, in a new tab
+# ::   mr-review-poll.sh --only <group/project!iid> [--force]   (re)review one MR now, in a
+# ::                                new tab; exits 4 if its session is still busy (--force: go ahead)
 # ::
 # :: New commits on a reviewed MR are sent to its open review session once the
 # :: head has been stable for REREVIEW_SETTLE_MIN minutes (fresh tab if it was closed).
@@ -33,7 +34,6 @@ REVIEW_CLAUDE_CONFIG_DIR="${REVIEW_CLAUDE_CONFIG_DIR:-}"     # Claude account/co
 REVIEW_AGENT="${REVIEW_AGENT:-}"                             # Claude subagent to review as (claude --agent); empty = none
 REREVIEW="${REREVIEW:-1}"                                    # re-review when an MR gets new commits (1/0)
 REREVIEW_SETTLE_MIN="${REREVIEW_SETTLE_MIN:-10}"             # ...once its head has been unchanged this long
-HOLD_AUTO_MERGE="${HOLD_AUTO_MERGE:-1}"                      # cancel auto-merge while I have unsubmitted drafts (1/0)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mr-review"
 MR_STATE_DIR="$STATE_DIR/mrs"                                # one file per MR: what was reviewed, by which agent
 SEEN="$STATE_DIR/seen"                                        # legacy (pre re-review) list of handled MRs
@@ -41,13 +41,30 @@ LOG="$STATE_DIR/poll.log"
 
 mkdir -p "$MR_STATE_DIR"
 
+mode=poll only="" force=0
+case "${1:-}" in
+  --seed) mode=seed ;;
+  --dry-run) mode=dry ;;
+  --only) mode=only only="${2:?usage: --only group/project!iid [--force]}"
+          [[ "${3:-}" == --force ]] && force=1 ;;
+  "") ;;
+  *) echo "unknown arg: $1" >&2; exit 2 ;;
+esac
+
 # :: One poll at a time. mkdir is atomic everywhere (macOS has no flock); a lock
-# :: older than 30 min is from a poll that was killed, so take it over.
+# :: older than 30 min is from a poll that was killed, so take it over. The timer
+# :: just skips a turn; --only was asked for by hand, so it waits for the lock.
 LOCK="$STATE_DIR/lock.d"
-if ! mkdir "$LOCK" 2>/dev/null; then
-  [[ -n "$(find "$LOCK" -maxdepth 0 -mmin +30 2>/dev/null)" ]] || exit 0
-  touch "$LOCK"
-fi
+take_lock() {
+  mkdir "$LOCK" 2>/dev/null && return 0
+  [[ -n "$(find "$LOCK" -maxdepth 0 -mmin +30 2>/dev/null)" ]] && touch "$LOCK"
+}
+waited=0
+until take_lock; do
+  [[ "$mode" == only ]] || exit 0
+  (( waited < 120 )) || { echo "another poll is still running; try again in a minute" >&2; exit 1; }
+  sleep 2; waited=$((waited + 2))
+done
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >>"$LOG"; }
@@ -83,20 +100,10 @@ state_save() {
 }
 known() { [[ -f "$(state_file "$1")" ]] || grep -qxF "$1" "$SEEN" 2>/dev/null; }
 
-mode=poll only=""
-case "${1:-}" in
-  --seed) mode=seed ;;
-  --dry-run) mode=dry ;;
-  --only) mode=only only="${2:?usage: --only group/project!iid}" ;;
-  "") ;;
-  *) echo "unknown arg: $1" >&2; exit 2 ;;
-esac
-
 me="$(glab api user | jq -r .username)"
 mrs="$(glab api "merge_requests?scope=all&state=opened&reviewer_username=$me&per_page=100" \
   | jq -c '.[] | select(.draft | not) | {key: .references.full, iid, sha, title, author: .author.username,
-           source_branch, target_branch, web_url, project: (.references.full | split("!")[0]),
-           auto_merge: (.merge_when_pipeline_succeeds == true)}')"
+           source_branch, target_branch, web_url, project: (.references.full | split("!")[0])}')"
 
 # :: First ever run: record what's already open so we don't open a dozen tabs.
 if [[ ! -f "$SEEN" && -z "$(ls -A "$MR_STATE_DIR")" && "$mode" == poll ]]; then
@@ -137,10 +144,23 @@ checkout_head() {
 }
 
 # :: Keep the previous review next to the new one: .mr-review.<short-sha>.md
+# :: (<short-sha>-2, -3... when the same commit was reviewed more than once).
 archive_review() {
-  [[ -f "$dir/.mr-review.md" ]] && mv "$dir/.mr-review.md" "$dir/.mr-review.${1:0:8}.md"
-  [[ -f "$dir/.mr-review.json" ]] && mv "$dir/.mr-review.json" "$dir/.mr-review.${1:0:8}.json"
+  local base="$dir/.mr-review.${1:0:8}" to n=1
+  to="$base"
+  while [[ -e "$to.md" || -e "$to.json" ]]; do n=$((n + 1)); to="$base-$n"; done
+  [[ -f "$dir/.mr-review.md" ]] && mv "$dir/.mr-review.md" "$to.md"
+  [[ -f "$dir/.mr-review.json" ]] && mv "$dir/.mr-review.json" "$to.json"
   return 0
+}
+
+# :: Reviewing the same commit again: rename its lines in .mr-review.posted to
+# :: "<sha>.old", so mr-review-post.sh treats those drafts as an earlier review's
+# :: (replaces them) instead of skipping the new findings as already drafted.
+age_posted() {
+  local f="$dir/.mr-review.posted"
+  [[ -f "$f" ]] || return 0
+  sed "s/^$sha /$sha.old /" "$f" >"$f.tmp" && mv "$f.tmp" "$f"
 }
 
 # :: Status of a live review session: prefer the recorded agent name, else any
@@ -239,25 +259,36 @@ rereview() {
   notify "MR updated $key" "$title (by $author)"$'\n'"New commits — Claude is re-reviewing in $HERDR_WORKSPACE_LABEL / MR !$iid"
 }
 
-now="$(date +%s)"
+# :: --only: full review of one MR now, also when its head was already reviewed
+# :: (e.g. the session died before it wrote anything). The old review is put away
+# :: only once the new session is running, so a failed launch loses nothing.
+review_now() {
+  local found
+  state_load "$key"
+  found="$(find_agent)"
+  case "${found#* }" in
+    working|blocked)
+      (( force )) || { echo "$key: ${found%% *} is still ${found#* }" >&2; return 4; } ;;
+  esac
+  launch || { echo "$key: the review didn't start; see $LOG" >&2; return 1; }
+  [[ -n "$LAUNCHED_AGENT" ]] || { echo "$key: no session started (no local clone, or no herdr workspace '$HERDR_WORKSPACE_LABEL'); see $LOG" >&2; return 1; }
+  archive_review "${REVIEWED_SHA:-previous}"
+  age_posted
+  REVIEWED_SHA="$sha" AGENT="$LAUNCHED_AGENT" PENDING_SHA="" PENDING_SINCE=""
+  state_save "$key"
+  echo "$key: reviewing ${sha:0:8} in $LAUNCHED_AGENT"
+}
+
+now="$(date +%s)" only_found=0
 while IFS= read -r mr; do
   [[ -z "$mr" ]] && continue
   mr_vars "$mr"
 
-  # :: Auto-merge on while my drafts are unsubmitted: cancel it (drafts don't block merging).
-  if [[ "$HOLD_AUTO_MERGE" == 1 && "$mode" == poll && "$(jq -r .auto_merge <<<"$mr")" == true ]]; then
-    if out="$("$SCRIPT_DIR/mr-review-hold.sh" "$url" --notify 2>&1)"; then
-      [[ -n "$out" ]] && log "$key: $out"
-    else
-      log "$key: hold failed: $out"
-    fi
-  fi
-
   if [[ "$mode" == only ]]; then
     [[ "$key" == "$only" ]] || continue
-    state_load "$key"; archive_review "${REVIEWED_SHA:-previous}"
-    launch && { REVIEWED_SHA="$sha" PENDING_SHA="" PENDING_SINCE=""; [[ -n "$LAUNCHED_AGENT" ]] && AGENT="$LAUNCHED_AGENT"; state_save "$key"; }
-    continue
+    only_found=1
+    review_now || exit $?
+    break
   fi
 
   # :: ── never seen: full review ──
@@ -296,5 +327,8 @@ while IFS= read -r mr; do
   fi
 done <<<"$mrs"
 
+if [[ "$mode" == only && $only_found -eq 0 ]]; then
+  echo "$only isn't an open, non-draft MR with you as reviewer" >&2; exit 1
+fi
 [[ "$mode" == seed ]] && log "seeded $(ls "$MR_STATE_DIR" | wc -l | tr -d ' ') MRs"
 exit 0

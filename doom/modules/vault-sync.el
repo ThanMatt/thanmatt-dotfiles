@@ -33,9 +33,13 @@
        (file-in-directory-p buffer-file-name my/vaults-root)))
 
 (defun my/vault-sync--after-revert-h ()
-  ":: an agenda file changed on disk (usually a phone edit) -> re-arm appt"
+  ":: an agenda file -- or an always-on reminders file from another vault, see
+   `my/reminders-always-vaults' -- changed on disk (usually a phone edit) ->
+   re-arm appt"
   (when (and (fboundp 'my/reminders-sync-appt)
-             (org-agenda-file-p))
+             (or (org-agenda-file-p)
+                 (and (fboundp 'my/reminders-extra-file-p)
+                      (my/reminders-extra-file-p buffer-file-name))))
     (my/reminders-sync-appt)))
 
 (defun my/vault-sync-enable-h ()
