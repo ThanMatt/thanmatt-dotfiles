@@ -12,16 +12,23 @@
 ---- MONITORS ----
 ------------------
 
--- :: Sway output layout:
--- ::   DP-1 / DP-2  2560x1440@120  at 0,0   (only one external is used at a time)
--- ::   eDP-1        1920x1080      at 2560,180
--- :: adaptive_sync (VRR): Sway had `output * adaptive_sync on`, but these panels
--- :: report no hardware VRR (vrr_capable=0 in the Hyprland log), so forcing it
--- :: only logs "No Adaptive sync support" errors. Left off; add `vrr = 1` to a
--- :: specific output only if you attach a VRR-capable display.
-hl.monitor({ output = "DP-1", mode = "2560x1440@120", position = "0x0", scale = 1 })
-hl.monitor({ output = "DP-2", mode = "2560x1440@120", position = "0x0", scale = 1 })
-hl.monitor({ output = "eDP-1", mode = "1920x1080", position = "2560x180", scale = 1 })
+-- :: Which screens exist differs per machine, so their layout lives in local.lua
+-- :: (gitignored; see local.lua.example). Without that file everything falls
+-- :: through to the catch-all rule below.
+-- :: VRR: off by default. Add `vrr = 1` to one output in local.lua, and only for
+-- :: a VRR-capable display -- forcing it elsewhere just logs errors.
+
+-- :: Built-in laptop panel; local.lua may replace this table. Global (not
+-- :: `local`) because local.lua and the LID SWITCH section both need it.
+LaptopPanel = { output = "eDP-1", mode = "preferred", position = "auto", scale = "auto" }
+
+-- :: A mistake in local.lua must not take the keybinds below down with it, so
+-- :: the error is kept and raised at the very end of this file.
+local localOk, localErr = true, nil
+if package.searchpath("local", package.path) then
+	localOk, localErr = pcall(require, "local")
+end
+hl.monitor(LaptopPanel)
 
 -- :: Fallback for any other/unknown output (auto-enable, like Sway's `output * enable`)
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
@@ -52,9 +59,17 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd(
 		"dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE"
 	)
-	hl.exec_cmd("/usr/libexec/xdg-desktop-portal-hyprland")
-	hl.exec_cmd("/usr/libexec/xdg-desktop-portal-gtk")
-	hl.exec_cmd("/usr/libexec/xdg-desktop-portal")
+	-- :: Fedora keeps them in /usr/libexec, Arch/CachyOS in /usr/lib.
+	for _, portal in ipairs({ "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "xdg-desktop-portal" }) do
+		for _, dir in ipairs({ "/usr/libexec/", "/usr/lib/" }) do
+			local f = io.open(dir .. portal, "r")
+			if f then
+				f:close()
+				hl.exec_cmd(dir .. portal)
+				break
+			end
+		end
+	end
 
 	-- :: Noctalia shell. Tries v4 (quickshell) first; NOCTALIA_SETTINGS_FILE
 	-- :: points at a Hyprland-only settings.json that used to swap Noctalia's
@@ -802,20 +817,17 @@ hl.layer_rule({
 -- :: Lid CLOSE -> disable eDP-1; suspend only if no external display (clamshell).
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("~/.config/hypr/scripts/lid-close.sh"), { locked = true })
 
--- :: Lid OPEN -> re-enable the laptop panel with its configured mode/position.
--- :: (Mirrors the MONITORS block above; keep them in sync, or swap the command
--- ::  for `hyprctl reload` to re-apply every monitor rule from config.)
+-- :: Lid OPEN -> re-enable the laptop panel with its configured mode/position
+-- :: (the LaptopPanel table in MONITORS, or local.lua's version of it).
 -- :: NOTE: `hyprctl keyword` does NOT work with the Lua config parser ("keyword
 -- :: can't work with non-legacy parsers. Use eval."), so this goes through
--- :: `hyprctl eval` + hl.monitor. `disabled = false` is required — without it
--- :: the monitor keeps the disabled state lid-close.sh set.
-hl.bind(
-	"switch:off:Lid Switch",
-	hl.dsp.exec_cmd(
-		[[hyprctl eval 'hl.monitor({ output = "eDP-1", mode = "1920x1080", position = "2560x180", scale = 1, disabled = false })']]
-	),
-	{ locked = true }
-)
+-- :: `hyprctl eval`, which needs LaptopPanelOn to be a global. `disabled = false`
+-- :: is required — without it the monitor keeps the disabled state lid-close.sh set.
+function LaptopPanelOn()
+	LaptopPanel.disabled = false
+	hl.monitor(LaptopPanel)
+end
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("hyprctl eval 'LaptopPanelOn()'"), { locked = true })
 
 -------------------------
 ----- NVIDIA STUFF ------
@@ -837,3 +849,8 @@ end
 
 -- safe everywhere, no condition needed
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
+
+-- :: Keep last: report a broken local.lua once everything above is in place.
+if not localOk then
+	error("local.lua: " .. tostring(localErr))
+end

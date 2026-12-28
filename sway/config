@@ -44,22 +44,9 @@ output * adaptive_sync on
 
 output * enable
 
-# :: Display layout — DP-2 center, laptop eDP-1 right (vertically centered on DP-2)
-output DP-1 mode 2560x1440@165.000Hz position 0,0
-# output DP-1 mode 2560x1440@120.000Hz position 0,0
-# output DP-2 mode 2560x1440@120.000Hz position 0,0
-# output eDP-1 mode 1920x1080 position 2560,180
-
-# :: Scale eDP-1 up only while an external display is connected (it's on a stand,
-# :: farther away). Daemon watches output hotplug events and toggles the scale.
-# exec ~/.config/sway/scripts/edp-scale.sh
-#
-# Example configuration:
-#
-#   output HDMI-A-1 resolution 1920x1080 position 1920,0
-#
-# You can get the names of your outputs by running: swaymsg -t get_outputs
-#
+# :: Display layout is per machine, so it lives in local.conf (gitignored: this
+# :: repo is public). See local.conf.example. Sway skips a missing include.
+include ~/.config/sway/local.conf
 
 bindswitch --reload --locked lid:on exec ~/.config/sway/scripts/lid-close.sh
 bindswitch --reload --locked lid:off output eDP-1 enable

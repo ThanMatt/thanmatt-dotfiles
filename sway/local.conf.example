@@ -1,0 +1,13 @@
+# :: Settings for ONE machine. Copy to local.conf (same directory) and edit.
+# :: local.conf is gitignored, because this repo is public. Without it every
+# :: display just runs at its preferred mode.
+# ::
+# :: `swaymsg -t get_outputs` lists output names. A quoted "<make> <model>
+# :: <serial>" matches one exact screen, whichever port it is plugged into.
+
+# output DP-1 mode 2560x1440@120.000Hz position 0,0
+# output eDP-1 mode 1920x1080 position 2560,180
+
+# :: Scale eDP-1 up only while an external display is connected (it's on a stand,
+# :: farther away). Daemon watches output hotplug events and toggles the scale.
+# exec ~/.config/sway/scripts/edp-scale.sh

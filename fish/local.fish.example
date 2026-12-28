@@ -1,0 +1,15 @@
+# :: Settings for ONE machine. Copy to local.fish (same directory) and edit.
+# :: local.fish is gitignored, and config.fish loads it last, so anything here
+# :: overrides the shared config. Every line is optional.
+
+# :: Android SDK
+# set -gx ANDROID_HOME $HOME/Android/Sdk
+# fish_add_path $ANDROID_HOME/platform-tools
+
+# :: Monitor for polybar (X11 output name, see `xrandr`)
+# set -gx MONITOR DP-0
+
+# :: Start a compositor when logging in on TTY1, without a display manager
+# if status is-login; and test -z "$DISPLAY$WAYLAND_DISPLAY"; and test "$XDG_VTNR" = 1
+#     exec sway
+# end

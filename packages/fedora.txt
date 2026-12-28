@@ -1,0 +1,74 @@
+# :: Fedora. One name per line. `copr:<owner>/<project>` and `url:<repo file>`
+# :: lines are enabled first.
+
+copr:ashbuk/Hyprland-Fedora
+copr:lihaohong/yazi
+copr:aquacash5/nerd-fonts
+url:https://download.docker.com/linux/fedora/docker-ce.repo
+
+# :: shell and CLI
+fish
+git
+neovim
+tmux
+bc
+zoxide
+fzf
+bat
+ripgrep
+fd-find
+jq
+trash-cli
+fastfetch
+yazi
+btop
+git-delta
+gh
+glab
+unzip
+
+# :: terminal and fonts
+kitty
+fira-code-nerd-fonts
+
+# :: Doom Emacs (cmake + libtool build vterm)
+emacs
+cmake
+libtool
+gcc-c++
+pandoc-cli
+
+# :: desktop
+sway
+hyprland
+noctalia
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+grim
+slurp
+swappy
+wl-clipboard
+wf-recorder
+brightnessctl
+playerctl
+gammastep
+kdeconnectd
+libnotify
+pulseaudio-utils
+nautilus
+
+# :: sway/scripts/rec-edit.py
+python3-gobject
+gtk4
+gstreamer1-plugins-good
+gstreamer1-plugin-libav
+ffmpeg
+
+# :: services and dev (asdf has no Fedora package: get it from its GitHub releases)
+docker-ce
+docker-compose-plugin
+docker-buildx-plugin
+syncthing
+tailscale
+wireguard-tools

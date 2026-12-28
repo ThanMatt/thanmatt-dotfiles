@@ -33,3 +33,9 @@ scripts/mr-review/review-prompt.local.md
 # :: Datadog alert bot: employer paths and codebase-specific investigation focus.
 scripts/dd-alerts/config.local.sh
 scripts/dd-alerts/investigate-prompt.local.md
+
+# :: Per-machine settings (monitor layouts, local env). Each has a tracked
+# :: .example next to it.
+fish/local.fish
+hypr-new/local.lua
+sway/local.conf

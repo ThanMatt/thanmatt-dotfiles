@@ -1,0 +1,74 @@
+# :: Arch / CachyOS. One name per line; repo and AUR names both work, because
+# :: install.sh goes through paru.
+
+# :: shell and CLI
+fish
+git
+base-devel
+neovim
+tmux
+bc
+zoxide
+fzf
+bat
+ripgrep
+fd
+jq
+trash-cli
+fastfetch
+yazi
+btop
+lazygit
+git-delta
+github-cli
+glab
+unzip
+openssh
+
+# :: terminal and fonts
+kitty
+ttf-firacode-nerd
+noto-fonts-emoji
+
+# :: Doom Emacs (cmake + libtool build vterm)
+emacs-wayland
+cmake
+libtool
+pandoc-cli
+
+# :: desktop
+sway
+hyprland
+noctalia
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+grim
+slurp
+swappy
+wl-clipboard
+wf-recorder
+brightnessctl
+playerctl
+gammastep
+kdeconnect
+libnotify
+libpulse
+nautilus
+
+# :: sway/scripts/rec-edit.py
+python-gobject
+gtk4
+gst-plugins-good
+gst-plugins-bad
+gst-libav
+ffmpeg
+
+# :: services and dev
+docker
+docker-compose
+docker-buildx
+syncthing
+tailscale
+wireguard-tools
+asdf-vm

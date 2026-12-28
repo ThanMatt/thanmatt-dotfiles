@@ -1,5 +1,32 @@
 # Setup
 
+## New machine (CachyOS/Arch or Fedora)
+
+```
+git clone https://github.com/ThanMatt/thanmatt-dotfiles.git ~/thanmatt-dotfiles
+cd ~/thanmatt-dotfiles
+./install.sh --dry-run links   # see what would be replaced
+./install.sh                   # packages, links, tools, services
+```
+
+Safe to re-run. Anything in the way of a link is moved to `~/.dotfiles-backup/`.
+`./install.sh --help` lists the separate steps. Package lists are in `packages/`.
+
+On other systems: `termux/install.sh` (phone), `launchd/install.sh` (macOS agents).
+
+## Settings for one machine
+
+These files are gitignored and optional. Copy the `.example` next to each:
+
+| File | For |
+|---|---|
+| `fish/local.fish` | env vars, aliases; loaded last, so it overrides everything |
+| `hypr-new/local.lua` | Hyprland monitors, laptop panel |
+| `sway/local.conf` | Sway outputs |
+| `sway/scripts/session-env.local.sh` | session environment for both compositors |
+| `doom/+local.el` | Emacs paths and projects |
+| `scripts/*/config.local.sh` | the MR review and Datadog bots (`config.example.sh`) |
+
 ## Pulling lazyvim config (optional)
 
 ```

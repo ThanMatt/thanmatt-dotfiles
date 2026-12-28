@@ -1,0 +1,14 @@
+-- :: Settings for ONE machine. Copy to local.lua (same directory) and edit.
+-- :: local.lua is gitignored: this repo is public, and which screens you own is
+-- :: nobody's business. Without it every display just runs at its preferred mode.
+-- ::
+-- :: hyprland.lua loads this in its MONITORS section, before the catch-all rule.
+-- :: `hyprctl monitors` lists output names. "desc:<make> <model>" matches one
+-- :: exact screen, whichever port it is plugged into.
+
+-- hl.monitor({ output = "DP-1", mode = "2560x1440@120", position = "0x0", scale = 1 })
+-- hl.monitor({ output = "desc:Some Brand X123", mode = "1920x1080", position = "auto", scale = 1 })
+
+-- :: Built-in laptop panel. Use this table, not hl.monitor: the lid switch
+-- :: re-applies it when the lid opens.
+-- LaptopPanel = { output = "eDP-1", mode = "1920x1080", position = "2560x180", scale = 1 }
