@@ -47,9 +47,9 @@ pre_action_fade_seconds = 5.0
 
     [idle.behavior.dim]
     action = "custom"
-    command = "/home/thanmatt/.config/sway/scripts/panel-dim.sh dim"
+    command = "~/.config/sway/scripts/panel-dim.sh dim"
     enabled = false
-    resume_command = "/home/thanmatt/.config/sway/scripts/panel-dim.sh restore"
+    resume_command = "~/.config/sway/scripts/panel-dim.sh restore"
     timeout = 5.0
 
     [idle.behavior.lock]
@@ -74,7 +74,7 @@ auto_locate = false
 [lockscreen]
 blur_intensity = 0.68000000000000005
 tint_intensity = 0.0
-wallpaper = "/home/thanmatt/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
+wallpaper = "~/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
 
 [lockscreen_widgets]
 enabled = true
@@ -288,7 +288,7 @@ wallpaper_scheme = "m3-tonal-spot"
     community_ids = [ "discord" ]
 
 [wallpaper]
-directory = "/home/thanmatt/Pictures/wallpapers"
+directory = "~/Pictures/wallpapers"
 edge_smoothness = 0.050000000000000003
 fill_color = "#1a1a2e"
 fill_mode = "crop"
@@ -302,13 +302,13 @@ transition_on_startup = true
     order = "random"
 
     [wallpaper.default]
-    path = "/home/thanmatt/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
+    path = "~/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
 
     [wallpaper.last]
-    path = "/home/thanmatt/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
+    path = "~/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
 
     [wallpaper.monitors.DP-1]
-    path = "/home/thanmatt/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
+    path = "~/Pictures/wallpapers/my-neighbor-totoro-sunflowers.png"
 
 [weather]
 enabled = true

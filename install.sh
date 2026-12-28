@@ -229,11 +229,9 @@ step="${1:-all}"; (( $# )) && shift
 case "$step" in -h|--help|help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# :: \{0,1\}//'; exit 0 ;; esac
 [[ "$(uname -s)" == Linux && -z "${TERMUX_VERSION:-}" ]] || die "Linux desktops only (phone: termux/install.sh)"
 [[ $EUID -ne 0 ]] || die "run it as your own user; it calls sudo itself"
-# :: systemd/, noctalia, ghostty and tmux refer to these by full path.
+# :: The units in systemd/ look for the scripts there.
 [[ "$here" == "$(readlink -f "$HOME/thanmatt-dotfiles" 2>/dev/null || true)" ]] \
   || die "clone this repo to ~/thanmatt-dotfiles (it is in $here)"
-[[ "$HOME" == /home/thanmatt ]] \
-  || warn "your home is $HOME, but some configs say /home/thanmatt: git grep -n /home/thanmatt"
 
 case "$step" in
   all)      do_packages; do_links; do_tools; do_services; next_steps ;;
