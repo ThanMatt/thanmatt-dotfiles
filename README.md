@@ -11,6 +11,8 @@ cd ~/thanmatt-dotfiles
 
 Safe to re-run. Anything in the way of a link is moved to `~/.dotfiles-backup/`.
 `./install.sh --help` lists the separate steps. Package lists are in `packages/`.
+`./install.sh herdr` builds the personal herdr fork; it takes a while, so it only
+runs when asked.
 
 On other systems: `termux/install.sh` (phone), `launchd/install.sh` (macOS agents).
 

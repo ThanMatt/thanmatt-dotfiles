@@ -6,6 +6,8 @@
 # ::   ./install.sh tools               lazyvim, Doom Emacs, tmux plugins, asdf
 # ::   ./install.sh services [name...]  enable user units (default: trash-cleanup)
 # ::                                    others: mr-review dd-alerts herdr
+# ::   ./install.sh herdr               build the personal herdr fork (takes a while,
+# ::                                    so it's not part of a plain ./install.sh)
 # ::   ./install.sh --dry-run [step]    print what would change, touch nothing
 # :: Safe to re-run. Whatever is in the way of a link is moved to
 # :: ~/.dotfiles-backup/<time>/, never deleted.
@@ -131,6 +133,52 @@ do_tools() {
   else warn "asdf is missing, skipped its plugins"; fi
 }
 
+# ---------------------------------------------------------------- herdr
+
+herdr_repo=https://github.com/ThanMatt/herdr.git
+herdr_branch=copy-mode-vim
+# :: The exact Zig its vendored libghostty-vt needs (crates/ghostty-vt/build.rs).
+# :: Arch ships a newer one. Checksum: https://ziglang.org/download/index.json
+zig_version=0.16.0
+zig_sha256=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+
+# :: Re-run to pull and rebuild. Don't use `herdr update' or the AUR package:
+# :: both install the official release over the fork.
+do_herdr() {
+  local src="$HOME/herdr" bin="$HOME/.local/bin/herdr" zig branch
+  [[ "$(uname -m)" == x86_64 ]] || die "herdr: this step only knows the x86_64 Zig download"
+
+  if ! have cargo; then
+    if have pacman; then run sudo pacman -S --needed rustup # :: honours rust-toolchain.toml
+    elif have dnf; then run sudo dnf install cargo
+    else die "herdr: install Rust first"; fi
+  fi
+
+  zig="$HOME/.local/opt/zig-x86_64-linux-$zig_version/zig"
+  if have zig && [[ "$(zig version)" == "$zig_version" ]]; then zig="$(command -v zig)"
+  elif [[ ! -x "$zig" ]]; then
+    local tar="$HOME/.local/opt/zig-x86_64-linux-$zig_version.tar.xz"
+    run mkdir -p "$HOME/.local/opt"
+    run curl -fL -o "$tar" "https://ziglang.org/download/$zig_version/${tar##*/}"
+    (( dry )) || echo "$zig_sha256  $tar" | sha256sum -c --quiet - || die "herdr: bad Zig checksum: $tar"
+    run tar -xf "$tar" -C "$HOME/.local/opt"
+    run rm -f "$tar"
+  fi
+
+  if [[ -d "$src/.git" ]]; then
+    branch="$(git -C "$src" branch --show-current)"
+    [[ "$branch" == "$herdr_branch" ]] || die "herdr: ~/herdr is on '$branch', not $herdr_branch"
+    run git -C "$src" pull --ff-only || die "herdr: couldn't fast-forward ~/herdr, sort it out there first"
+  else
+    run git clone -b "$herdr_branch" "$herdr_repo" "$src"
+  fi
+
+  run env -C "$src" ZIG="$zig" cargo build --release
+  if cmp -s "$src/target/release/herdr" "$bin"; then say "ok    ~/.local/bin/herdr"; return 0; fi
+  # :: Keeps the one it replaces as herdr.prev.
+  run install -D -m 755 --backup=simple --suffix=.prev "$src/target/release/herdr" "$bin"
+}
+
 # ------------------------------------------------------------- services
 
 do_services() {
@@ -145,7 +193,7 @@ do_services() {
           warn "$name: no scripts/$name/config.local.sh (copy config.example.sh), skipped"; continue; } ;;
       herdr)
         [[ -x "$HOME/.local/bin/herdr" ]] || {
-          warn "herdr: no ~/.local/bin/herdr, skipped"; continue; } ;;
+          warn "herdr: no ~/.local/bin/herdr (./install.sh herdr builds it), skipped"; continue; } ;;
       *) die "unknown service: $name (trash-cleanup, mr-review, dd-alerts, herdr)" ;;
     esac
     link "systemd/thanmatt-$name.service" ".config/systemd/user/thanmatt-$name.service"
@@ -171,7 +219,7 @@ Next, by hand:
                       systemctl --user enable --now syncthing
   - This machine only (all optional, copy the .example next to each):
       fish/local.fish  hypr-new/local.lua  sway/local.conf  doom/+local.el
-  - herdr is a personal build: copy ~/.local/bin/herdr from another machine.
+  - herdr, from your fork:  ./install.sh herdr
 TXT
 }
 
@@ -192,6 +240,7 @@ case "$step" in
   packages) do_packages ;;
   links)    do_links ;;
   tools)    do_tools ;;
+  herdr)    do_herdr ;;
   services) do_services "$@" ;;
   *)        die "unknown step: $step (see --help)" ;;
 esac
