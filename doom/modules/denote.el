@@ -20,8 +20,45 @@
         ;; :: links can resolve to the copy. Matched against the path relative
         ;; :: to `denote-directory'.
         denote-excluded-directories-regexp "\\`markdown\\(/\\|\\'\\)")
+  ;; :: ask for a body template too -- see `my/denote-template-prompt' below
+  (setq denote-prompts '(title keywords template))
+  (advice-add 'denote-template-prompt :override #'my/denote-template-prompt)
   ;; :: buffer name shows the note title instead of the timestamp filename
   (denote-rename-buffer-mode 1))
+
+;; :: Body templates are plain files: <vault>/templates/NAME.org, body only (denote
+;; :: writes the front matter). Read on every prompt, so edits, new files and vault
+;; :: switches need no reload.
+;; ::
+;; :: Do NOT set `denote-templates' instead: it can't follow the vault, and
+;; :: denote-journal prompts for a template on every new entry once it's non-nil.
+;; ::
+;; :: Notes made through org-capture (SPC X n) also expand %-escapes in the
+;; :: template, so write a literal like `date +%F' as `date +\%F' if you use that.
+(defun my/denote-template-prompt ()
+  ":: pick a template from the vault's templates/ dir and return its text.
+   RET accepts \"none\" (blank note). No prompt if the vault has no templates."
+  (let* ((dir (expand-file-name "templates/" my/notes-dir))
+         (names (when (file-directory-p dir)
+                  (mapcar #'file-name-base
+                          (directory-files dir nil "\\`[^.#].*\\.org\\'"))))
+         (choices (cons "none" names))
+         (choice (if names
+                     (completing-read
+                      "Template: "
+                      ;; :: keep "none" first -- vertico re-sorts otherwise
+                      (lambda (str pred action)
+                        (if (eq action 'metadata)
+                            '(metadata (display-sort-function . identity)
+                                       (cycle-sort-function . identity))
+                          (complete-with-action action choices str pred)))
+                      nil t nil 'denote-template-history "none")
+                   "none")))
+    (if (equal choice "none")
+        ""
+      (with-temp-buffer
+        (insert-file-contents (expand-file-name (concat choice ".org") dir))
+        (buffer-string)))))
 
 ;; :: `denote-link' only inserts. This copies a [[denote:ID][Title]] link to the
 ;; :: kill ring + CLIPBOARD (same pairing as `my/copy-region-as-org-link') for
